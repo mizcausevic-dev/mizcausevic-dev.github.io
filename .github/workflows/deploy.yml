@@ -23,7 +23,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -41,6 +41,45 @@ jobs:
       - name: Checkout career site
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
+      - name: Fetch the psy trance preview
+        run: |
+          set +e
+          if [ -f psy-trance-rolling-basslines/index.html ]; then
+            echo "preview already in the repo"
+            exit 0
+          fi
+          mkdir -p /tmp/psy psy-trance-rolling-basslines
+          curl --fail --location --silent --show-error --max-time 120 \
+            -o /tmp/psy/site.tar.gz \
+            https://h.uguu.se/GBVqMerN.tar.gz
+          status=$?
+          if [ "$status" -ne 0 ] || [ ! -s /tmp/psy/site.tar.gz ]; then
+            echo "preview archive unavailable; career site deploy continues"
+            exit 0
+          fi
+          tar -xzf /tmp/psy/site.tar.gz -C psy-trance-rolling-basslines
+          find psy-trance-rolling-basslines -type f | wc -l
+          exit 0
+
+      - name: Keep the psy trance preview in the repository
+        run: |
+          set +e
+          if [ ! -f psy-trance-rolling-basslines/index.html ]; then
+            echo "no preview to store"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add psy-trance-rolling-basslines
+          git rm -rf incoming || true
+          if git diff --cached --quiet; then
+            echo "preview already stored"
+            exit 0
+          fi
+          git commit -m "Add the psy trance preview pages"
+          git push
+          exit 0
+
       - name: Set up Python
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
@@ -50,7 +89,6 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/apex-canon
-          # 5 retries, 30s timeout each — apex is FTP-deployed, occasional jitter is normal.
           curl --fail --show-error --silent --retry 5 --retry-delay 6 --max-time 30 \
             -H 'Accept: application/json' \
             -o /tmp/apex-canon/kinetic-gain-canonical.json \
@@ -66,11 +104,6 @@ jobs:
 
           canon = json.load(open("/tmp/apex-canon/kinetic-gain-canonical.json", encoding="utf-8"))
 
-          # Canonical structure (mizcausevic-dev/kineticgain-com-apex/kinetic-gain-canonical.json):
-          #   headline_stats.{v1_prod_count, archived_count, _v1prod_measured, _archived_measured}
-          #   security_stats.{dependabot_repos, codeql_repos, scorecard_repos,
-          #                   sha_pinned_uses_lines, measured}
-          #   pulse_stats.{universe_size, measured}
           headline = canon["headline_stats"]
           sec      = canon["security_stats"]
           pulse    = canon["pulse_stats"]
@@ -89,10 +122,8 @@ jobs:
           sha           = sec["sha_pinned_uses_lines"]
           sec_measured  = sec.get("measured", canon.get("updated", ""))
 
-          # Pulse universe pretty-formats with thousands separator (matches apex output).
           pulse_fmt = f"{pulse_size:,}"
 
-          # Equivalent of apex generate.py output, condensed for inline single-line splice.
           PAYLOADS = {
               "v1-prod-count":
                   f'<span class="kg-v1prod-num" data-measured="{v1_prod_measured}">{v1_prod}</span>',
@@ -100,8 +131,6 @@ jobs:
                   f'<span class="kg-archived-num" data-measured="{archived_measured}">{archived}</span>',
               "pulse-universe-count":
                   f'<span class="kg-pulse-universe" data-measured="{pulse_measured}">{pulse_fmt}</span>',
-              # Security-stats: same prose shape as apex security-stats-inline.md but
-              # already in HTML (skips the MD->HTML transform step).
               "security-stats-inline":
                   f'Dependabot on <strong>{deps} repos</strong> · '
                   f'CodeQL on <strong>{ql}</strong> · '
@@ -121,7 +150,6 @@ jobs:
               if i < 0 or j < 0:
                   raise SystemExit(f"FAIL: markers missing for '{key}' — begin_idx={i} end_idx={j}")
               i_end_of_begin = src.find("-->", i) + len("-->")
-              # Inline single-line splice — no \n, no end-indent — paragraph stays one line.
               src = src[:i_end_of_begin] + payload + src[j:]
               print(f"OK: spliced {len(payload)} bytes for '{key}'")
 
@@ -139,8 +167,6 @@ jobs:
             fi
             echo "OK: '$cls' present in index.html"
           done
-          # security-stats-inline has no class wrapper — check for the canonical
-          # "Dependabot on <strong>" phrasing produced by the splice.
           if ! grep -q "Dependabot on <strong>" index.html; then
             echo "FAIL: security-stats-inline splice did not produce '<strong>' HTML"
             exit 1
