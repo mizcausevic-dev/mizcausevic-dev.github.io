@@ -1,0 +1,17 @@
+start 2026-12-31T02:54:21Z
+  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
+                                 Dload  Upload  Total   Spent   Left   Speed
+  0      0   0      0   0      0      0      0                              0  0      0   0      0   0      0      0      0           00:01              0curl: (6) Could not resolve host: h.uguu.se
+curl_exit:6
+ls: cannot access '/tmp/psy/site.tar.gz': No such file or directory
+tar (child): /tmp/psy/site.tar.gz: Cannot open: No such file or directory
+tar (child): Error is not recoverable: exiting now
+tar: Child returned status 2
+tar: Error is not recoverable: exiting now
+0
+tar (child): /tmp/psy/site.tar.gz: Cannot open: No such file or directory
+tar (child): Error is not recoverable: exiting now
+tar: Child returned status 2
+tar: Error is not recoverable: exiting now
+extract_exit:2
+0
